@@ -441,6 +441,425 @@ def _lung_case_template() -> dict[str, Any]:
     }
 
 
+def _history_consult_template(
+    *,
+    key: str,
+    title: str,
+    department: str,
+    case_id: str,
+    patient_question: str,
+    patient_created_at: str,
+    overview_seed: dict[str, Any],
+    concerns_seed: list[dict[str, Any]],
+    replies: list[tuple[str, str, str]],
+) -> dict[str, Any]:
+    """Build a demo template from a de-identified historical consultation."""
+    messages: list[dict[str, Any]] = [
+        {
+            "id": f"wy_msg_{case_id}_q",
+            "role": "patient",
+            "speaker_id": f"patient-{case_id}",
+            "speaker_name": "患者/家属",
+            "text": patient_question,
+            "created_at": patient_created_at,
+            "order_basis": "source_timestamp",
+            "source_id": f"wy_msg_{case_id}_q",
+            "source_nature": "患者/家属提问原文",
+            "source_note": "原始消息ID与提问时间来自平台脱敏记录。",
+            "needs_review": False,
+        }
+    ]
+    for index, (message_id, created_at, text) in enumerate(replies, start=1):
+        messages.append(
+            {
+                "id": message_id,
+                "role": "doctor",
+                "speaker_id": f"anonymous-doctor-{case_id}-{index}",
+                "speaker_name": f"匿名医生{index}",
+                "speaker_title": None,
+                "hospital": None,
+                "text": text,
+                "created_at": created_at,
+                "order_basis": "source_timestamp",
+                "source_id": message_id,
+                "source_nature": "历史医生回复（案例材料，非当前诊疗指南）",
+                "source_note": "原始消息ID与时间来自平台脱敏记录。",
+                "original_author": f"匿名医生{index}",
+                "uploader_name": "平台脱敏记录",
+                "needs_review": False,
+            }
+        )
+    return {
+        "key": key,
+        "title": title,
+        "department": department,
+        "platform": "weiyi",
+        "validation_scope": "generic_text",
+        "source_case_id": case_id,
+        "source_file": "平台脱敏在线咨询材料",
+        "patient_question": patient_question,
+        "material_note": (
+            "基于历史在线咨询材料整理的教学演示，非真实住院病历；"
+            "材料仅为平台文字摘录，未包含原始检查报告。"
+        ),
+        "seed_draft_text": "",
+        "messages": messages,
+        "overview_seed": overview_seed,
+        "concerns_seed": concerns_seed,
+    }
+
+
+_RHINITIS_QUESTION = (
+    "最近鼻炎犯了，去年看过一次就没看过。这周套了被子，吸入粉尘多后鼻子不舒服，"
+    "连续一周流鼻涕，轻微鼻塞，上午打好多个喷嚏，鼻子痒。以前不鼻塞的，现在有点鼻塞了。"
+    "鼻炎治的好吗，是否应去医院看看，还是可以自己喷日本的佐藤制药鼻炎喷雾？"
+)
+
+_RHINITIS_TEMPLATE = _history_consult_template(
+    key="demo_rhinitis_consultation",
+    title="演示病例：过敏性鼻炎反复发作的用药与就诊咨询",
+    department="耳鼻咽喉科",
+    case_id="27504675846651905",
+    patient_question=_RHINITIS_QUESTION,
+    patient_created_at="2018-10-13T14:22:04+08:00",
+    replies=[
+        (
+            "wy_msg_27504675846651905_1_iYvoQ39908591",
+            "2018-10-13T14:27:20+08:00",
+            "从症状描叙看考虑过敏性鼻炎，为过敏原诱发的表现在鼻腔黏膜的变态反应性炎症，"
+            "建议使用鼻喷激素譬如丙酸氟替卡松喷鼻剂喷鼻及或者口服抗过敏药物譬如氯雷他定等控制症状，"
+            "医院耳鼻咽喉科就诊查找过敏原，平素要注意尽量避免接触过敏原，或者行免疫脱敏治疗。"
+            "您说所说的日本鼻炎喷雾具体成分不明不建议使用，以免形成药物性鼻炎。",
+        ),
+        (
+            "wy_msg_27504675846651905_3_hrvLK78008266",
+            "2018-10-13T16:36:28+08:00",
+            "应该是过敏性鼻炎，你套被子时粉尘多引起，可到耳鼻喉科检查，平时可常行鼻腔冲洗，"
+            "发作时使用药物除了鼻用激素如辅舒良、雷诺考特+抗组胺类药物如氮卓斯汀鼻喷剂外，"
+            "严重者还需加用口服抗过敏药物如枸地氯雷他定、孟鲁司特钠等，要想根治可查过敏原，"
+            "除了脱离有过敏原的环境外，还可以行脱敏治疗，脱敏治疗需根据你具体情况治疗2到3年，"
+            "大部分人效果好。",
+        ),
+        (
+            "wy_msg_27504675846651905_5_HOOvv57035602",
+            "2018-10-15T13:22:18+08:00",
+            "主要还是一个过敏，反应造成的鼻炎的复发，可以自己先用这种可以先用这个鼻炎喷剂用一下，"
+            "如果效果不好的话，再去医院看看",
+        ),
+        (
+            "wy_msg_27504675846651905_6_iGYvn29693796",
+            "2018-10-15T14:05:31+08:00",
+            "您好。十分理解你心情。应该说按照病史考虑过敏性鼻炎，需要抗过敏处理，结合局部用药。"
+            "通常情况下坚持治疗是能够有效控制住的。至于治愈比较难绝对的回复您，主要是看过敏原接触情况。"
+            "有鼻塞，鼻氧，看看医生比较放心。平时需要多锻炼身体，增强体质，中成药：玉屏风散，有帮助的，"
+            "能够减少发作和改善症状。注意尽量减少过敏原接触，但是比较难。希望分析对您有帮助的。祝早日康复。",
+        ),
+    ],
+    overview_seed={
+        "summary": (
+            "患者近一周流鼻涕、鼻塞、打喷嚏、鼻痒，自述与套被子后粉尘接触有关；"
+            "希望了解鼻炎能否治好、是否需要去医院，以及能否自行使用日本佐藤制药鼻炎喷雾。"
+        ),
+        "course": [
+            "患者诉去年曾就诊一次，之后未再就诊。",
+            "患者诉本周套被子、吸入粉尘后鼻部不适，连续一周流鼻涕，轻微鼻塞，上午喷嚏多、鼻痒。",
+            "患者诉以前不鼻塞，现在出现鼻塞。",
+        ],
+        "prior_opinions": [
+            "多位医生倾向过敏性鼻炎，建议鼻喷激素、口服抗过敏药、鼻腔冲洗，必要时查过敏原或脱敏治疗。",
+            "对日本鼻炎喷雾意见不一致：有医生因成分不明不建议使用，也有医生建议可先试用、效果不好再就医。",
+        ],
+        "missing_information": [
+            "未见原始检查、过敏原结果及鼻喷雾成分或批号。",
+            "既往用药剂量、使用天数和症状变化未提供。",
+        ],
+    },
+    concerns_seed=[
+        {
+            "id": "concern-rhinitis-cure",
+            "title": "鼻炎能否治好",
+            "question": "患者直接询问“鼻炎治的好吗”。",
+            "prior_response": "有医生说明坚持治疗多能有效控制，但能否根治取决于过敏原接触情况。",
+            "status": "partially_addressed",
+            "status_label": "部分回应",
+            "evidence_message_ids": [
+                "wy_msg_27504675846651905_3_hrvLK78008266",
+                "wy_msg_27504675846651905_6_iGYvn29693796",
+            ],
+        },
+        {
+            "id": "concern-rhinitis-visit",
+            "title": "是否需要去医院",
+            "question": "患者询问是否应去医院看看。",
+            "prior_response": "多位医生建议到耳鼻喉科就诊，检查过敏原并评估用药。",
+            "status": "addressed",
+            "status_label": "已回应",
+            "evidence_message_ids": [
+                "wy_msg_27504675846651905_1_iYvoQ39908591",
+                "wy_msg_27504675846651905_3_hrvLK78008266",
+            ],
+        },
+        {
+            "id": "concern-rhinitis-spray",
+            "title": "能否自行使用日本鼻炎喷雾",
+            "question": "患者询问是否可以自己喷日本佐藤制药鼻炎喷雾。",
+            "prior_response": (
+                "医生意见存在分歧：有医生因成分不明不建议使用，也有医生建议可先试用、效果不好再就医。"
+            ),
+            "status": "partially_addressed",
+            "status_label": "部分回应",
+            "evidence_message_ids": [
+                "wy_msg_27504675846651905_1_iYvoQ39908591",
+                "wy_msg_27504675846651905_5_HOOvv57035602",
+            ],
+        },
+    ],
+)
+
+_MASTITIS_QUESTION = (
+    "乳腺炎导致有点发烧，通乳后还有点堵奶，宝宝目前3个月大，还能让宝宝帮吸奶吗？"
+    "发烧不高于多少度还是什么情况下可以正常喂奶呢？吃的药是头孢和泰诺退烧药。"
+)
+
+_MASTITIS_TEMPLATE = _history_consult_template(
+    key="demo_mastitis_lactation_consultation",
+    title="演示病例：哺乳期乳腺炎发热与继续哺乳咨询",
+    department="乳腺外科",
+    case_id="80599671982112771",
+    patient_question=_MASTITIS_QUESTION,
+    patient_created_at="2019-08-02T15:03:22+08:00",
+    replies=[
+        (
+            "wy_msg_80599671982112771_1_czPaB73262409",
+            "2019-08-02T15:05:57+08:00",
+            "今天不要母乳喂养，带乳腺炎好转后才考虑喂养。应该用吸奶器将母乳排空，保证乳管畅通引流。"
+            "慢慢就会好",
+        ),
+        (
+            "wy_msg_80599671982112771_2_WxjCC88723561",
+            "2019-08-02T15:06:08+08:00",
+            "你好！急性乳腺炎要重视。建议静脉注射青霉素，足量用药。可以用吸奶器将乳汁吸出。健侧可以哺乳。",
+        ),
+        (
+            "wy_msg_80599671982112771_4_pCwWU27387152",
+            "2019-08-02T15:07:04+08:00",
+            "一般不是持续38.5以上或者乳头流血流脓是建议哺乳的，可以口服，外敷硫酸镁可以查个彩超"
+            "明确一下具体情况，另外头孢类和青霉类消炎药可以用，找妇幼保健院按摩疏通，可以物理微波辅助",
+        ),
+        (
+            "wy_msg_80599671982112771_5_IzcIV39972795",
+            "2019-08-02T15:10:19+08:00",
+            "根据你的描述情况，最好不给小孩喂奶，不是发热高于多少问题，肯定发炎了里面含有细菌，"
+            "小孩喝了不放心。建议消炎、热毛巾敷敷，吸奶器吸奶。",
+        ),
+        (
+            "wy_msg_80599671982112771_6_zrOgu77677824",
+            "2019-08-02T15:11:13+08:00",
+            "建议静脉滴注青霉素抗感染治疗一周，可以考虑继续哺乳！祝您早日康复！",
+        ),
+        (
+            "wy_msg_80599671982112771_8_SYjns102878682",
+            "2019-08-02T15:16:37+08:00",
+            "患者哺乳期发热，目前诊断乳腺炎建议完善血常规检查，明确炎症程度，决定是否继续服用头孢。"
+            "服药期间不建议继续喂奶，如体温超过38.5℃，不需服用泰诺，物理降温即可；"
+            "如超过38.5℃，可口服泰诺降温。",
+        ),
+        (
+            "wy_msg_80599671982112771_9_jNnhm101465183",
+            "2019-08-02T15:18:42+08:00",
+            "急性乳腺炎要抓紧治疗，不然会化脓形成脓肿，要切开引流，受苦可大了。"
+            "估计口服药物效果赶不上，建议输液治疗，1.用药用头孢类，小孩也能用的药，不影响小孩，"
+            "2.继续通乳，或用吸奶器吸出来。3.乳房局部热疗，用开水毛巾热敷，或开水里加硫酸镁粉或芒硝，"
+            "效果更好。小心烧伤。。建议上述方法抓紧治疗，每天保持乳汁通畅，"
+            "小孩吃奶必须两个乳腺换着吃，如果只吃了一个，另一个用吸奶器吸掉。小心结奶，容易感染。",
+        ),
+    ],
+    overview_seed={
+        "summary": (
+            "哺乳期3个月，乳腺炎伴发热、通乳后仍堵奶；已服头孢和泰诺，"
+            "询问能否继续让宝宝吸奶及发热时哺乳的条件。"
+        ),
+        "course": [
+            "患者诉乳腺炎导致发热，通乳后仍有堵奶。",
+            "宝宝目前3个月大。",
+            "患者已服用头孢类抗生素和泰诺退烧药。",
+        ],
+        "prior_opinions": [
+            "对能否继续哺乳意见不一致：有医生建议暂停母乳并用吸奶器排空，也有医生认为健侧可哺乳或可继续哺乳。",
+            "有医生以38.5℃作为参考，并建议完善血常规或乳腺彩超评估。",
+        ],
+        "missing_information": [
+            "未提供具体体温、血常规、乳腺彩超及是否化脓。",
+            "头孢具体品种、剂量和泰诺服用时间未提供。",
+        ],
+    },
+    concerns_seed=[
+        {
+            "id": "concern-mastitis-feeding",
+            "title": "还能不能让宝宝继续吸奶",
+            "question": "患者直接询问能否让3个月大的宝宝继续吸奶。",
+            "prior_response": (
+                "医生意见存在分歧：有建议暂停母乳并排空乳房，也有认为健侧可哺乳或可继续哺乳。"
+            ),
+            "status": "partially_addressed",
+            "status_label": "部分回应",
+            "evidence_message_ids": [
+                "wy_msg_80599671982112771_1_czPaB73262409",
+                "wy_msg_80599671982112771_2_WxjCC88723561",
+                "wy_msg_80599671982112771_6_zrOgu77677824",
+            ],
+        },
+        {
+            "id": "concern-mastitis-fever",
+            "title": "发烧到什么程度可以正常喂奶",
+            "question": "患者询问发烧不高于多少度或在什么情况下可以正常喂奶。",
+            "prior_response": "有医生提到38.5℃作为参考，但同时强调需结合炎症和用药情况判断。",
+            "status": "partially_addressed",
+            "status_label": "部分回应",
+            "evidence_message_ids": [
+                "wy_msg_80599671982112771_4_pCwWU27387152",
+                "wy_msg_80599671982112771_8_SYjns102878682",
+            ],
+        },
+        {
+            "id": "concern-mastitis-medication",
+            "title": "头孢和泰诺对哺乳的影响",
+            "question": "患者说明正在服用头孢和泰诺，需要了解是否影响喂奶。",
+            "prior_response": "有医生认为头孢类可用，也有医生对服药期间哺乳持保留意见；泰诺与体温关系的表述不完全一致。",
+            "status": "partially_addressed",
+            "status_label": "部分回应",
+            "evidence_message_ids": [
+                "wy_msg_80599671982112771_4_pCwWU27387152",
+                "wy_msg_80599671982112771_8_SYjns102878682",
+                "wy_msg_80599671982112771_9_jNnhm101465183",
+            ],
+        },
+    ],
+)
+
+_CHILD_COUGH_QUESTION = (
+    "我女儿今年6岁，咳嗽有半个月了，这几天呕吐的特别让我着急，呕吐把吃的都吐出来了，"
+    "还带有白沫，肚子在翻滚，持续一分多钟，眼睛周边出红点。"
+    "去医院了医生也没有告诉我是什么病，希望那位医生能够告诉我怎么回事？"
+)
+
+_CHILD_COUGH_TEMPLATE = _history_consult_template(
+    key="demo_child_cough_vomiting_consultation",
+    title="演示病例：6岁儿童咳嗽伴呕吐的咨询",
+    department="儿科",
+    case_id="259683",
+    patient_question=_CHILD_COUGH_QUESTION,
+    patient_created_at="2018-04-30T23:40:34+08:00",
+    replies=[
+        (
+            "wy_msg_259683_2_naYgC46790407",
+            "2018-05-01T06:14:37+08:00",
+            "孩子长期反复刺激性咳嗽，首先考虑过敏造成的，或者是否存在气管异物，"
+            "呕吐需要检查是反流性食管炎还是咳嗽刺激造成的，眼睛周围出血点是因为呕吐严重造成的压力性紫癜，"
+            "3--5天就可以完全消退的。",
+        ),
+        (
+            "wy_msg_259683_3_iybJn21817458",
+            "2018-05-01T06:19:03+08:00",
+            "你好，咳剧会压迫咽腭部，产生呕吐反射，面部压力大皮下毛细血管破裂出血造成小红点。"
+            "建议拍片查血，彻底缓解咳嗽。雾化吸入药物解痉止咳比较快，如呕吐多次，无法进食，尿量减少，"
+            "需要输液治疗。祝福平安～",
+        ),
+        (
+            "wy_msg_259683_5_vAJGK28426748",
+            "2018-05-01T07:13:07+08:00",
+            "咳嗽半月，首先排除上呼吸道感染，支气管炎，肺炎等疾病，咳嗽剧烈时可以刺激咽部神经反射，"
+            "引起呕吐。给予雾化化痰，如果无痰干咳，建议给每晚一次。可以缓解喉部痉挛。"
+            "最好医院检查一下，明确诊断，才能确定治疗方案",
+        ),
+        (
+            "wy_msg_259683_6_nhfsA18190414",
+            "2018-05-01T07:28:21+08:00",
+            "你好。可能还是咳凑引起的吧。。。。。。。。。。",
+        ),
+        (
+            "wy_msg_259683_7_GQbRA53762201",
+            "2018-05-01T08:14:07+08:00",
+            "宝宝起因与食积受凉有关，已咳嗽半个月，考虑有支气管炎，现呕吐，考虑存在肠系膜淋巴结炎。"
+            "建议查血常规，胸部拍片，腹部B超。在家可要注意钦食，少吃点，十十、阿奇霉素糖浆十氯雷他定混悬液。",
+        ),
+        (
+            "wy_msg_259683_1_jegof13683811",
+            "2018-05-01T08:27:50+08:00",
+            "您好，孩子咳嗽半个月了，要重点注意支原体衣原体感染引起的支气管炎，如果咳得厉害的话，"
+            "也是可以引起呕吐的，建议去医院就诊，抽血化验下支原体衣原体感染，看看是否感染了，"
+            "如果感染的话就需要希舒美治疗。这几天孩子呕吐得特别厉害的话，应当考虑急性胃炎，"
+            "眼周的出血点就是呕吐以后引起的，因为眼周的皮肤是人体最薄最嫩的皮肤，"
+            "呕吐或者咳嗽剧烈的时候可以引起皮下出血，没有关系，一般过几天就会好了。"
+            "针对呕吐的话，建议买硫糖铝凝胶或者洁维乐凝胶口服复位，买低渗口服补液盐防治脱水"
+            "买益生菌调理胃肠道功能，饮食上注意少量多餐饮食，避免油腻刺激性的食物摄入，"
+            "如果出现呕吐无缓解，或者发高烧，或者咳嗽明显加剧，就需要到医院就诊复查我。",
+        ),
+    ],
+    overview_seed={
+        "summary": (
+            "6岁女孩咳嗽半月，近几天频繁呕吐伴白沫、腹部不适，眼周出现红点；"
+            "家长希望明确原因和下一步处理。"
+        ),
+        "course": [
+            "家属诉孩子咳嗽已半个月。",
+            "家属诉近日呕吐明显，可把吃进去的食物吐出并带白沫，腹部不适持续约一分多钟。",
+            "家属诉眼周出现红点，曾到医院就诊但未获得明确诊断。",
+        ],
+        "prior_opinions": [
+            "多位医生提到剧烈咳嗽可诱发呕吐，眼周红点考虑呕吐所致压力性紫癜，通常数天消退。",
+            "也有医生提出过敏、支气管炎、支原体感染、肠系膜淋巴结炎等不同考虑。",
+        ],
+        "missing_information": [
+            "未提供体温、肺部听诊、血常规、胸片或腹部超声结果。",
+            "呕吐频次、尿量和进食情况未量化。",
+        ],
+    },
+    concerns_seed=[
+        {
+            "id": "concern-child-vomiting",
+            "title": "呕吐是什么原因",
+            "question": "家属希望知道孩子频繁呕吐的原因。",
+            "prior_response": "多位医生认为剧烈咳嗽可诱发呕吐，同时提出过敏、支气管炎、支原体感染等不同可能，需检查鉴别。",
+            "status": "partially_addressed",
+            "status_label": "部分回应",
+            "evidence_message_ids": [
+                "wy_msg_259683_2_naYgC46790407",
+                "wy_msg_259683_5_vAJGK28426748",
+                "wy_msg_259683_1_jegof13683811",
+            ],
+        },
+        {
+            "id": "concern-child-eyes",
+            "title": "眼周红点是否要紧",
+            "question": "家属描述呕吐后眼睛周边出现红点。",
+            "prior_response": "多位医生考虑呕吐或剧烈咳嗽导致的压力性紫癜，通常数天可消退。",
+            "status": "addressed",
+            "status_label": "已回应",
+            "evidence_message_ids": [
+                "wy_msg_259683_2_naYgC46790407",
+                "wy_msg_259683_3_iybJn21817458",
+            ],
+        },
+        {
+            "id": "concern-child-next-step",
+            "title": "需要做哪些检查、何时复诊",
+            "question": "家属需要明确下一步检查和就诊安排。",
+            "prior_response": "医生建议拍片、查血，部分医生提到支原体检测和腹部超声，并说明呕吐加重、尿少时需就医。",
+            "status": "partially_addressed",
+            "status_label": "部分回应",
+            "evidence_message_ids": [
+                "wy_msg_259683_3_iybJn21817458",
+                "wy_msg_259683_7_GQbRA53762201",
+            ],
+        },
+    ],
+)
+
+
+DEMO_TEMPLATES.extend(
+    [_RHINITIS_TEMPLATE, _MASTITIS_TEMPLATE, _CHILD_COUGH_TEMPLATE]
+)
 DEMO_TEMPLATES.append(_lung_case_template())
 
 

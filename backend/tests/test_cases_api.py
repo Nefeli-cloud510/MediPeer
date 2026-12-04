@@ -28,6 +28,27 @@ def test_demo_templates_listed(client: TestClient):
     keys = {item["key"] for item in response.json()}
     assert "demo_respiratory_multi_doctor" in keys
     assert "demo_respiratory_single_doctor" in keys
+    assert "demo_rhinitis_consultation" in keys
+    assert "demo_mastitis_lactation_consultation" in keys
+    assert "demo_child_cough_vomiting_consultation" in keys
+
+
+def test_history_consult_templates_keep_roles_and_times(client: TestClient):
+    headers = login_headers(client)
+    expected = {
+        "demo_rhinitis_consultation": ("wy_con_27504675846651905", "2018-10-13T14:22:04+08:00"),
+        "demo_mastitis_lactation_consultation": ("wy_con_80599671982112771", "2019-08-02T15:03:22+08:00"),
+        "demo_child_cough_vomiting_consultation": ("wy_con_259683", "2018-04-30T23:40:34+08:00"),
+    }
+    for key, (case_id, patient_time) in expected.items():
+        detail = client.get(f"/api/demo/templates/{key}", headers=headers)
+        assert detail.status_code == 200, detail.text
+        body = detail.json()
+        assert body["messages"][0]["role"] == "patient"
+        assert body["messages"][0]["created_at"] == patient_time
+        assert body["messages"][0]["text"] == body["patient_question"]
+        assert all(item["role"] == "doctor" for item in body["messages"][1:])
+        assert len(body["messages"]) > 2
 
 
 def test_create_and_load_demo_case(client: TestClient):
