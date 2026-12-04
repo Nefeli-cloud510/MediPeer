@@ -107,6 +107,9 @@ class DraftVersion(Base):
     version_no: Mapped[int] = mapped_column(Integer)
     text: Mapped[str] = mapped_column(Text)
     text_hash: Mapped[str] = mapped_column(String(64))
+    reason: Mapped[str] = mapped_column(String(240), default="保存草稿")
+    case_version_id: Mapped[Optional[str]] = mapped_column(String(32), default=None)
+    source_run_id: Mapped[Optional[str]] = mapped_column(String(32), default=None)
     created_at: Mapped[str] = mapped_column(String(40), default=_now)
 
     draft: Mapped["Draft"] = relationship(back_populates="versions")
@@ -229,6 +232,12 @@ class Finding(Base):
     suggested_action: Mapped[str] = mapped_column(String(40))
     review_status: Mapped[str] = mapped_column(String(40), default="pending")
     signature: Mapped[str] = mapped_column(String(64), index=True)
+    problem_type: Mapped[Optional[str]] = mapped_column(String(80), default=None)
+    severity: Mapped[str] = mapped_column(String(20), default="info")
+    candidate_text: Mapped[Optional[str]] = mapped_column(Text, default=None)
+    candidate_edit_type: Mapped[str] = mapped_column(String(40), default="manual")
+    locator_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    peer_note: Mapped[Optional[str]] = mapped_column(Text, default=None)
 
     run: Mapped["AnalysisRun"] = relationship(back_populates="findings")
 
@@ -256,7 +265,21 @@ class Supplement(Base):
     finding_id: Mapped[Optional[str]] = mapped_column(ForeignKey("findings.id"), default=None)
     source_type: Mapped[str] = mapped_column(String(40))
     role: Mapped[str] = mapped_column(String(20), default="patient")
+    speaker_name: Mapped[str] = mapped_column(String(120), default="患者")
+    source_time: Mapped[Optional[str]] = mapped_column(String(80), default=None)
+    source_nature: Mapped[str] = mapped_column(String(80), default="患者补充材料")
+    uploader_name: Mapped[str] = mapped_column(String(120), default="")
+    original_author: Mapped[str] = mapped_column(String(120), default="")
     content: Mapped[str] = mapped_column(Text)
+    attachment_status: Mapped[str] = mapped_column(String(40), default="confirmed")
+    file_name: Mapped[Optional[str]] = mapped_column(String(240), default=None)
+    file_path: Mapped[Optional[str]] = mapped_column(String(500), default=None)
+    mime_type: Mapped[Optional[str]] = mapped_column(String(120), default=None)
+    file_size: Mapped[int] = mapped_column(Integer, default=0)
+    file_hash: Mapped[Optional[str]] = mapped_column(String(64), default=None)
+    derived_text: Mapped[Optional[str]] = mapped_column(Text, default=None)
+    parse_status: Mapped[str] = mapped_column(String(40), default="none")
+    is_attachment: Mapped[bool] = mapped_column(Boolean, default=False)
     created_by: Mapped[str] = mapped_column(String(80), default="system")
     created_at: Mapped[str] = mapped_column(String(40), default=_now)
 
@@ -337,4 +360,62 @@ class EvaluationRun(Base):
     created_by: Mapped[str] = mapped_column(String(80))
     created_at: Mapped[str] = mapped_column(String(40), default=_now)
     finished_at: Mapped[Optional[str]] = mapped_column(String(40), default=None)
+
+
+class IntakeOverviewSnapshot(Base):
+    __tablename__ = "intake_overview_snapshots"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id"), index=True)
+    case_version_id: Mapped[str] = mapped_column(
+        ForeignKey("case_versions.id"), index=True
+    )
+    status: Mapped[str] = mapped_column(String(32), default="succeeded")
+    source_mode: Mapped[str] = mapped_column(String(40), default="rule_demo")
+    model_name: Mapped[str] = mapped_column(String(120), default="")
+    overview_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    concerns_json: Mapped[list[dict[str, Any]]] = mapped_column(JSON, default=list)
+    error: Mapped[Optional[str]] = mapped_column(Text, default=None)
+    elapsed_ms: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[str] = mapped_column(String(40), default=_now)
+
+
+class DraftGenerationRun(Base):
+    __tablename__ = "draft_generation_runs"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id"), index=True)
+    case_version_id: Mapped[str] = mapped_column(
+        ForeignKey("case_versions.id"), index=True
+    )
+    draft_version_id: Mapped[Optional[str]] = mapped_column(
+        ForeignKey("draft_versions.id"), default=None
+    )
+    status: Mapped[str] = mapped_column(String(32), default="running", index=True)
+    source_mode: Mapped[str] = mapped_column(String(40), default="model")
+    model_name: Mapped[str] = mapped_column(String(120), default="")
+    prompt_version: Mapped[str] = mapped_column(String(120), default="")
+    selected_concern_ids: Mapped[list[str]] = mapped_column(JSON, default=list)
+    input_chars: Mapped[int] = mapped_column(Integer, default=0)
+    elapsed_ms: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[Optional[str]] = mapped_column(Text, default=None)
+    created_at: Mapped[str] = mapped_column(String(40), default=_now)
+    finished_at: Mapped[Optional[str]] = mapped_column(String(40), default=None)
+
+
+class DraftConfirmation(Base):
+    __tablename__ = "draft_confirmations"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
+    case_id: Mapped[str] = mapped_column(ForeignKey("cases.id"), index=True)
+    case_version_id: Mapped[str] = mapped_column(
+        ForeignKey("case_versions.id"), index=True
+    )
+    draft_version_id: Mapped[str] = mapped_column(
+        ForeignKey("draft_versions.id"), index=True
+    )
+    text_hash: Mapped[str] = mapped_column(String(64))
+    confirmed_text: Mapped[str] = mapped_column(Text)
+    confirmed_by: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[str] = mapped_column(String(40), default=_now)
 

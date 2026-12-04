@@ -17,6 +17,28 @@ class MessageView(BaseModel):
     order_basis: str = "unknown"
     needs_review: bool = False
     review_reason: str | None = None
+    source_id: str | None = None
+    source_nature: str | None = None
+    source_note: str | None = None
+    uploader_name: str | None = None
+    original_author: str | None = None
+
+
+class CaseMaterialInput(BaseModel):
+    role: Literal["patient", "doctor"] = "patient"
+    source_id: str | None = Field(default=None, max_length=200)
+    speaker_name: str | None = Field(default=None, max_length=120)
+    content: str = Field(min_length=1, max_length=20000)
+    source_time: str | None = Field(default=None, max_length=80)
+    source_nature: str | None = Field(default=None, max_length=120)
+    original_author: str | None = Field(default=None, max_length=120)
+
+
+class CaseCreateRequest(BaseModel):
+    title: str | None = Field(default=None, max_length=200)
+    patient_question: str = Field(min_length=1, max_length=20000)
+    department: str | None = Field(default=None, max_length=120)
+    materials: list[CaseMaterialInput] = Field(default_factory=list, max_length=50)
 
 
 class CaseSummary(BaseModel):
@@ -30,6 +52,10 @@ class CaseSummary(BaseModel):
     status: str
     created_at: str
     updated_at: str
+    source_case_id: str | None = None
+    patient_question: str | None = None
+    material_note: str | None = None
+    current_version_id: str | None = None
 
 
 class DraftView(BaseModel):
@@ -39,6 +65,8 @@ class DraftView(BaseModel):
     current_hash: str
     version_no: int
     updated_at: str
+    reason: str | None = None
+    case_version_id: str | None = None
 
 
 class CaseDetail(CaseSummary):

@@ -12,6 +12,11 @@ export interface MessageView {
   order_basis: string;
   needs_review: boolean;
   review_reason: string | null;
+  source_id: string | null;
+  source_nature: string | null;
+  source_note: string | null;
+  uploader_name: string | null;
+  original_author: string | null;
 }
 
 export interface CaseSummary {
@@ -25,6 +30,10 @@ export interface CaseSummary {
   status: string;
   created_at: string;
   updated_at: string;
+  source_case_id: string | null;
+  patient_question: string | null;
+  material_note: string | null;
+  current_version_id: string | null;
 }
 
 export interface CaseExportView {
@@ -44,6 +53,8 @@ export interface DraftView {
   current_hash: string;
   version_no: number;
   updated_at: string;
+  reason: string | null;
+  case_version_id: string | null;
 }
 
 export interface CaseDetail extends CaseSummary {
@@ -57,6 +68,40 @@ export interface DemoTemplate {
   department: string;
   platform: string;
   validation_scope: string;
+}
+
+export interface DemoTemplateMessage {
+  id: string | null;
+  source_id: string | null;
+  role: MessageRole;
+  speaker_name: string | null;
+  text: string;
+  created_at: string | null;
+  source_nature: string | null;
+  original_author: string | null;
+}
+
+export interface DemoTemplateDetail extends DemoTemplate {
+  patient_question: string;
+  material_note: string;
+  messages: DemoTemplateMessage[];
+}
+
+export interface CaseMaterialInput {
+  role: MessageRole;
+  source_id?: string | null;
+  speaker_name?: string | null;
+  content: string;
+  source_time?: string | null;
+  source_nature?: string | null;
+  original_author?: string | null;
+}
+
+export interface CaseCreateRequest {
+  title?: string | null;
+  patient_question: string;
+  department?: string | null;
+  materials?: CaseMaterialInput[];
 }
 
 export interface UserView {
@@ -316,6 +361,13 @@ export interface SupplementRequest {
   content: string;
   finding_id?: string;
   note?: string;
+  role?: 'patient' | 'doctor';
+  source_type?: 'manual_input' | 'family_dictation' | 'uploaded_document' | 'doctor_note';
+  speaker_name?: string;
+  source_time?: string | null;
+  source_nature?: string;
+  uploader_name?: string;
+  original_author?: string;
 }
 
 export interface SupplementView {
@@ -327,6 +379,11 @@ export interface SupplementView {
   finding_id: string | null;
   source_type: string;
   role: string;
+  speaker_name: string;
+  source_time: string | null;
+  source_nature: string;
+  uploader_name: string;
+  original_author: string;
   content: string;
   created_by: string;
   created_at: string;
@@ -335,6 +392,277 @@ export interface SupplementView {
 export interface DraftUpdateRequest {
   draft_text: string;
   reason?: string;
+  expected_draft_hash?: string;
+}
+
+export type ConcernStatus =
+  | 'addressed'
+  | 'partially_addressed'
+  | 'needs_response'
+  | 'needs_information';
+
+export interface ConcernView {
+  id: string;
+  title: string;
+  question: string;
+  prior_response: string;
+  status: ConcernStatus;
+  status_label: string;
+  evidence_message_ids: string[];
+}
+
+export interface IntakeOverviewResponse {
+  snapshot_id: string;
+  case_id: string;
+  case_version_id: string;
+  status: string;
+  source_mode: string;
+  model_name: string;
+  elapsed_ms: number;
+  error: string | null;
+  overview: {
+    summary: string;
+    course: string[];
+    prior_opinions: string[];
+    missing_information: string[];
+  };
+  concerns: ConcernView[];
+  range: {
+    case_version_id: string;
+    version_no: number;
+    included_message_ids: string[];
+    starts_at: string | null;
+    ends_at: string | null;
+    cutoff_basis: string;
+    note: string;
+  };
+}
+
+export interface DraftGenerateRequest {
+  case_version_id: string;
+  selected_concern_ids: string[];
+  expected_draft_hash?: string;
+  replace_existing?: boolean;
+  current_concern_only?: boolean;
+}
+
+export interface DraftGenerateResponse {
+  run_id: string;
+  case_id: string;
+  case_version_id: string;
+  status: string;
+  source_mode: string;
+  model_name: string;
+  elapsed_ms: number;
+  selected_concern_ids: string[];
+  draft: DraftView;
+}
+
+export interface PolishResponse {
+  run_id: string;
+  status: 'succeeded' | 'failed' | 'rejected' | 'unavailable' | string;
+  source_mode: string;
+  model_name: string;
+  elapsed_ms: number;
+  original_text: string;
+  polished_text: string | null;
+  original_hash: string;
+  message: string | null;
+  constraint_changes: string[];
+  check_status: 'passed' | 'changed' | 'uncertain' | null;
+  check_details: Array<Record<string, unknown>>;
+}
+
+export interface ApplyPolishResponse {
+  changed: boolean;
+  draft: DraftView;
+  review_stale: boolean;
+  confirmation_cleared: boolean;
+  message: string | null;
+}
+
+export interface AttachmentView {
+  id: string;
+  case_id: string;
+  case_version_id: string | null;
+  version_no: number | null;
+  message_id: string | null;
+  file_name: string;
+  mime_type: string;
+  file_size: number;
+  file_hash: string;
+  parse_status: string;
+  derived_text: string;
+  attachment_status: 'pending' | 'confirmed' | 'cancelled' | string;
+  role: MessageRole | string;
+  speaker_name: string;
+  source_time: string | null;
+  source_nature: string;
+  uploader_name: string;
+  original_author: string;
+  created_at: string;
+  preview_url: string;
+  duplicate: boolean;
+  parse_note: string | null;
+}
+
+export interface AttachmentConfirmRequest {
+  expected_case_version_id: string;
+  content: string;
+  role: MessageRole;
+  speaker_name?: string | null;
+  source_time?: string | null;
+  source_nature?: string | null;
+  original_author?: string | null;
+}
+
+export interface DraftVersionView {
+  id: string;
+  version_no: number;
+  text: string;
+  text_hash: string;
+  reason: string;
+  case_version_id: string | null;
+  source_run_id: string | null;
+  created_at: string;
+  is_current: boolean;
+}
+
+export type ReviewSeverity = 'info' | 'warning' | 'risk';
+
+export interface ReviewEvidenceRef {
+  message_id: string;
+  role: MessageRole;
+  snippet: string;
+  kind: string;
+  verification?: string | null;
+  citation_origin?: string | null;
+  speaker_name?: string | null;
+  created_at?: string | null;
+  source_nature?: string | null;
+  source_note?: string | null;
+  uploader_name?: string | null;
+  original_author?: string | null;
+  order_basis?: string | null;
+}
+
+export interface ReviewFindingView {
+  id: string;
+  draft_sentence_id: string;
+  draft_sentence_text: string;
+  problem_type: string;
+  severity: ReviewSeverity;
+  conclusion: string;
+  explanation: string;
+  evidence_refs: ReviewEvidenceRef[];
+  peer_note: string | null;
+  suggested_action: string;
+  candidate_text: string | null;
+  candidate_edit_type: 'replace_clause' | 'manual' | string;
+  candidate_status?: string;
+  auto_apply_allowed?: boolean;
+  manual_reason?: string | null;
+  locator: {
+    strategy?: string;
+    bad_text?: string;
+    sentence_text?: string;
+    manual_reason?: string | null;
+    candidate_status?: string;
+    auto_apply_allowed?: boolean;
+    unresolved_citations?: string[];
+    reference_problems?: Array<Record<string, unknown>>;
+  };
+  review_status: string;
+}
+
+export interface ReviewResponse {
+  review_id: string;
+  case_id: string;
+  case_version_id: string;
+  draft_version_id: string;
+  status: string;
+  source_mode: string;
+  model_name: string;
+  summary: {
+    finding_count: number;
+    risk_count: number;
+    warning_count: number;
+    info_count: number;
+    checked_sentences: number;
+    peer_dimension_checked: boolean;
+    model_error: string | null;
+    note: string;
+    result_basis: 'rule_only' | 'rule_and_model';
+  };
+  findings: ReviewFindingView[];
+  reviewed_at: string;
+}
+
+export interface ApplyCorrectionRequest {
+  finding_id: string;
+  expected_draft_hash: string;
+  expected_sentence: string;
+  candidate_text?: string;
+  note?: string;
+}
+
+export interface CorrectionApplyResponse {
+  finding_id: string;
+  changed: boolean;
+  previous_text: string;
+  updated_text: string;
+  draft: DraftView;
+  review_stale: boolean;
+  manual_confirmation_required: boolean;
+  message: string | null;
+}
+
+export interface ConfirmationView {
+  id: string;
+  case_id: string;
+  case_version_id: string;
+  draft_version_id: string;
+  text_hash: string;
+  confirmed_text: string;
+  confirmed_by: string;
+  created_at: string;
+}
+
+export interface ActivityRun {
+  id: string;
+  status: string;
+  source_mode: string;
+  model_name: string;
+  elapsed_ms?: number;
+  error?: string | null;
+  draft_version_id?: string | null;
+  created_at: string;
+  finished_at: string | null;
+}
+
+export interface ActivitySupplement {
+  id: string;
+  role: string;
+  speaker_name: string;
+  source_type: string;
+  source_time: string | null;
+  source_nature: string;
+  uploader_name: string;
+  original_author: string;
+  content: string;
+  case_version_id: string;
+  created_at: string;
+}
+
+export interface WorkbenchActivityResponse {
+  case_id: string;
+  case_version_id: string;
+  draft_version_id: string | null;
+  generation_runs: ActivityRun[];
+  reviews: ActivityRun[];
+  draft_versions: DraftVersionView[];
+  confirmations: ConfirmationView[];
+  supplements: ActivitySupplement[];
 }
 
 export interface Session {

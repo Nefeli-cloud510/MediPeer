@@ -305,6 +305,81 @@ def _parse_model_json(content: str) -> dict[str, Any]:
     return json.loads(cleaned)
 
 
+def complete_json(
+    system_prompt: str,
+    user_prompt: str,
+    settings: Settings,
+    *,
+    max_tokens: int = 2400,
+) -> dict[str, Any]:
+    """Call the configured compatible model and return one JSON object.
+
+    The caller must handle failures explicitly. No preset result is substituted
+    here, and credentials never leave the backend process.
+    """
+    started = time.monotonic()
+    provider = settings.resolved_llm_provider
+    base_url = settings.resolved_llm_base_url
+    api_key = settings.resolved_llm_api_key
+    if provider != "openai_compatible":
+        return {
+            "status": "failed",
+            "content": None,
+            "error_class": "provider_not_configured",
+            "error": f"provider is {provider}",
+            "latency_ms": int((time.monotonic() - started) * 1000),
+            "model_name": settings.resolved_llm_model,
+        }
+    if not base_url or not api_key:
+        return {
+            "status": "failed",
+            "content": None,
+            "error_class": "configuration_error",
+            "error": "openai_compatible provider requires base_url and api_key",
+            "latency_ms": int((time.monotonic() - started) * 1000),
+            "model_name": settings.resolved_llm_model,
+        }
+
+    payload: dict[str, Any] = {
+        "model": settings.resolved_llm_model,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_prompt},
+        ],
+        "max_tokens": max_tokens,
+        "response_format": {"type": "json_object"},
+    }
+    if settings.llm_temperature is not None:
+        payload["temperature"] = settings.llm_temperature
+    try:
+        response = httpx.post(
+            base_url.rstrip("/") + "/chat/completions",
+            headers={"Authorization": f"Bearer {api_key}"},
+            json=payload,
+            timeout=settings.llm_timeout_seconds,
+        )
+        response.raise_for_status()
+        raw = response.json()["choices"][0]["message"]["content"]
+        content = _parse_model_json(raw)
+    except (httpx.HTTPError, TimeoutError, KeyError, IndexError, ValueError) as exc:
+        return {
+            "status": "failed",
+            "content": None,
+            "error_class": exc.__class__.__name__,
+            "error": str(exc),
+            "latency_ms": int((time.monotonic() - started) * 1000),
+            "model_name": settings.resolved_llm_model,
+        }
+    return {
+        "status": "ok",
+        "content": content,
+        "error_class": None,
+        "error": None,
+        "latency_ms": int((time.monotonic() - started) * 1000),
+        "model_name": settings.resolved_llm_model,
+    }
+
+
 def complete_baseline(
     scope: ReplayScope,
     draft_text: str,

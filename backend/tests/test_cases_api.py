@@ -131,3 +131,156 @@ def test_case_restored_after_reload(client: TestClient):
     assert first["id"] == second["id"]
     assert first["messages"] == second["messages"]
     assert first["draft"] == second["draft"]
+
+
+LUNG_TEMPLATE = "demo_lung_uncertainty_consultation"
+
+
+def test_create_consultation_from_question_only_starts_blank(client: TestClient):
+    headers = login_headers(client)
+    created = client.post(
+        "/api/cases",
+        headers=headers,
+        json={
+            "patient_question": "家属询问：父亲反复咳嗽，CT提示疑似肺癌，是否已经确诊？",
+            "department": "呼吸内科",
+        },
+    )
+    assert created.status_code == 200, created.text
+    body = created.json()
+    assert body["id"]
+    assert body["title"].startswith("家属询问")
+    assert body["version_no"] == 1
+    assert body["draft"]["current_text"] == ""
+    assert body["draft"]["version_no"] == 1
+    assert len(body["messages"]) == 1
+    patient = body["messages"][0]
+    assert patient["role"] == "patient"
+    assert patient["created_at"] is None
+    assert patient["source_nature"] == "本次问题原文"
+    assert patient["original_author"] == "患者/家属"
+    assert patient["uploader_name"]
+
+    confirmation = client.get(
+        f"/api/cases/{body['id']}/confirmation",
+        headers=headers,
+    )
+    assert confirmation.status_code == 200
+    assert confirmation.json() is None
+
+
+def test_create_consultation_preserves_material_provenance(client: TestClient):
+    headers = login_headers(client)
+    created = client.post(
+        "/api/cases",
+        headers=headers,
+        json={
+            "title": "反复咳嗽待核病例",
+            "patient_question": "家属询问是否已确诊，以及下一步应补充哪些资料。",
+            "materials": [
+                {
+                    "role": "doctor",
+                    "source_id": "wy-a-2001",
+                    "speaker_name": "既往接诊医生",
+                    "content": "建议结合影像与病理结果进一步明确诊断。",
+                    "source_time": "2019-10-12T15:04:32+08:00",
+                    "source_nature": "既往医生回复摘录",
+                    "original_author": "呼吸科医生",
+                },
+                {
+                    "role": "patient",
+                    "speaker_name": "患者家属",
+                    "content": "另一家医院复查后说法不同。",
+                },
+            ],
+        },
+    )
+    assert created.status_code == 200, created.text
+    body = created.json()
+    assert body["title"] == "反复咳嗽待核病例"
+    assert len(body["messages"]) == 3
+    doctor = next(m for m in body["messages"] if m["role"] == "doctor")
+    assert doctor["created_at"] == "2019-10-12T15:04:32+08:00"
+    assert doctor["source_nature"] == "既往医生回复摘录"
+    assert doctor["original_author"] == "呼吸科医生"
+    assert doctor["speaker_name"] == "既往接诊医生"
+    assert doctor["source_id"] == "wy-a-2001"
+    patient_material = next(
+        m for m in body["messages"] if m["source_id"] == "material-2"
+    )
+    assert patient_material["created_at"] is None
+    assert patient_material["role"] == "patient"
+    assert patient_material["original_author"] == "患者家属"
+    assert body["messages"][0]["created_at"] is None
+
+
+def test_imported_demo_materials_can_be_organized_and_generated(
+    client: TestClient,
+):
+    headers = login_headers(client)
+    template = client.get(
+        f"/api/demo/templates/{LUNG_TEMPLATE}",
+        headers=headers,
+    )
+    assert template.status_code == 200, template.text
+    source = template.json()
+    assert source["key"] == LUNG_TEMPLATE
+    assert len(source["messages"]) == 18
+    assert "seed_draft_text" not in source
+    assert "demo_draft_text" not in source
+    assert "overview" not in source
+
+    question = next(m for m in source["messages"] if m["role"] == "patient")
+    doctors = [m for m in source["messages"] if m["role"] == "doctor"]
+    created = client.post(
+        "/api/cases",
+        headers=headers,
+        json={
+            "title": "导入演示材料的新咨询",
+            "patient_question": question["text"],
+            "materials": [
+                {
+                    "source_id": m.get("source_id"),
+                    "role": "doctor",
+                    "speaker_name": m.get("speaker_name"),
+                    "content": m["text"],
+                    "source_time": m.get("created_at"),
+                    "source_nature": m.get("source_nature"),
+                    "original_author": m.get("original_author"),
+                }
+                for m in doctors
+            ],
+        },
+    )
+    assert created.status_code == 200, created.text
+    case = created.json()
+    assert case["draft"]["current_text"] == ""
+    assert len(case["messages"]) == 18
+    imported_doctor_ids = {
+        message["source_id"]
+        for message in case["messages"]
+        if message["role"] == "doctor"
+    }
+    expected_doctor_ids = {
+        message["source_id"]
+        for message in doctors
+        if message.get("source_id")
+    }
+    assert imported_doctor_ids == expected_doctor_ids
+
+    overview = client.get(
+        f"/api/cases/{case['id']}/intake-overview",
+        headers=headers,
+    )
+    assert overview.status_code == 200, overview.text
+    assert overview.json()["case_version_id"] == case["current_version_id"]
+
+    generated = client.post(
+        f"/api/cases/{case['id']}/drafts/generate",
+        headers=headers,
+        json={"case_version_id": case["current_version_id"]},
+    )
+    assert generated.status_code == 200, generated.text
+    body = generated.json()
+    assert body["status"] == "preset"
+    assert body["draft"]["current_text"]

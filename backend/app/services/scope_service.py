@@ -69,23 +69,38 @@ def compute_replay_scope(
         if message_id == focus_message_id:
             excluded[message_id] = "焦点回答本身不作为前序上下文"
             continue
+        if (
+            message.get("role") == "patient"
+            and message.get("order_basis") == "manual_supplement"
+        ):
+            if review_context == "current":
+                # 当前审阅把人工确认的患者补录视为可见患者材料；
+                # 来源时间可缺失，由系统录入时间另行记录。
+                view = MessageView.model_validate(message)
+                visible.append(view)
+                patient_ids.append(message_id)
+                message_time = _parse_iso(message.get("created_at"))
+                if message_time is not None:
+                    visible_patient_times.append(message_time)
+                continue
+            # 人工补录属于当前版本新增材料，不能回填到历史严格前序。
+            excluded[message_id] = (
+                "人工补录属于当前版本新增材料，不能回填到严格历史前序，"
+                "按晚于焦点处理"
+            )
+            continue
         message_time = _parse_iso(message.get("created_at"))
         if message_time is None:
             missing_time.append(message_id)
             excluded[message_id] = "时间不可解析，无法确认是否早于焦点"
             continue
-        if review_context == "current" and message.get("role") == "patient":
-            if message.get("order_basis") == "manual_supplement":
-                # 当前审阅把人工确认的患者补录视为可见患者材料，
-                # 原始平台晚于焦点的患者消息仍按严格前序排除。
-                view = MessageView.model_validate(message)
-                visible.append(view)
-                patient_ids.append(message_id)
-                visible_patient_times.append(message_time)
-                continue
-            if message_time >= focus_time:
-                excluded[message_id] = "患者信息晚于焦点时点，焦点发出时不可见"
-                continue
+        if (
+            review_context == "current"
+            and message.get("role") == "patient"
+            and message_time >= focus_time
+        ):
+            excluded[message_id] = "患者信息晚于焦点时点，焦点发出时不可见"
+            continue
         if message_time >= focus_time:
             if message_time == focus_time:
                 reason = (

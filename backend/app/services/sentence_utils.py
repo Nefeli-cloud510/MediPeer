@@ -6,6 +6,7 @@ from ..schemas.joint_review import JointDraftSentenceView
 
 
 SENTENCE_SPLIT = re.compile(r"([，,。！？!？；;\n])")
+REVIEW_SENTENCE_SPLIT = re.compile(r"([。！？!?；;\n])")
 _SENTENCE_TEXT_NORMALIZE = re.compile(
     r"[\s，,。！？!？；;、：“”‘’《》〈〉【】（）()\[\]{}]+"
 )
@@ -38,6 +39,33 @@ def split_draft_sentences(draft_text: str) -> list[JointDraftSentenceView]:
                 text=cleaned,
             )
         )
+    return sentences
+
+
+def split_review_sentences(draft_text: str) -> list[JointDraftSentenceView]:
+    """Split review text on sentence terminators only.
+
+    The workbench must judge a complete claim before locating a bad clause
+    inside it. Commas therefore stay inside the sentence so outer negation,
+    conditions and attribution remain visible to the reviewer.
+    """
+    parts = REVIEW_SENTENCE_SPLIT.split(draft_text)
+    sentences: list[JointDraftSentenceView] = []
+    current = ""
+    cursor = 0
+    for part in parts:
+        current += part
+        if part in "。！？!?；;\n":
+            cleaned = current.strip()
+            if cleaned:
+                sentences.append(
+                    JointDraftSentenceView(id=f"ds-{cursor}", text=cleaned)
+                )
+            current = ""
+            cursor += 1
+    cleaned = current.strip()
+    if cleaned:
+        sentences.append(JointDraftSentenceView(id=f"ds-{cursor}", text=cleaned))
     return sentences
 
 

@@ -97,16 +97,32 @@ def add_supplement(
 
     message_id = f"app-msg-{uuid.uuid4().hex[:12]}"
     now = _now()
+    role = body.get("role", "patient")
+    source_type = body.get("source_type", "manual_input")
+    speaker_name = body.get("speaker_name") or (
+        "患者（人工补录）" if role == "patient" else "医生（人工补录）"
+    )
+    source_time = body.get("source_time")
+    source_nature = body.get("source_nature") or (
+        "患者补充材料" if role == "patient" else "医生补充意见"
+    )
+    uploader_name = body.get("uploader_name") or user.display_name or user.username
+    original_author = body.get("original_author") or speaker_name
     messages = [dict(item) for item in current.messages_json]
     messages.append(
         {
             "id": message_id,
-            "role": "patient",
-            "speaker_id": "patient-current",
-            "speaker_name": "患者（人工补录）",
+            "role": role,
+            "speaker_id": f"{role}-current",
+            "speaker_name": speaker_name,
             "text": content,
-            "created_at": now,
+            "created_at": source_time or None,
             "order_basis": "manual_supplement",
+            "source_type": source_type,
+            "source_nature": source_nature,
+            "uploader_name": uploader_name,
+            "original_author": original_author,
+            "source_note": "系统录入时间与来源时间分开记录。",
             "needs_review": False,
         }
     )
@@ -128,8 +144,13 @@ def add_supplement(
         case_id=case.id,
         case_version_id=version.id,
         finding_id=finding_id,
-        source_type="manual_input",
-        role="patient",
+        source_type=source_type,
+        role=role,
+        speaker_name=speaker_name,
+        source_time=source_time,
+        source_nature=source_nature,
+        uploader_name=uploader_name,
+        original_author=original_author,
         content=content,
         created_by=user.username,
     )
@@ -145,6 +166,11 @@ def add_supplement(
         finding_id=supplement.finding_id,
         source_type=supplement.source_type,
         role=supplement.role,
+        speaker_name=supplement.speaker_name,
+        source_time=supplement.source_time if hasattr(supplement, "source_time") else source_time,
+        source_nature=supplement.source_nature,
+        uploader_name=supplement.uploader_name,
+        original_author=supplement.original_author,
         content=supplement.content,
         created_by=supplement.created_by,
         created_at=supplement.created_at,
@@ -159,6 +185,9 @@ def update_draft(
 ) -> DraftView:
     draft_text = body["draft_text"]
     draft = db.scalar(select(Draft).where(Draft.case_id == case.id))
+    expected_hash = body.get("expected_draft_hash")
+    if draft is not None and expected_hash and draft.current_hash != expected_hash:
+        raise ValueError("草稿已被其他操作更新，请刷新后再保存")
     if draft is None:
         draft = Draft(
             case_id=case.id,
@@ -183,6 +212,8 @@ def update_draft(
             version_no=version_no,
             text=draft_text,
             text_hash=_text_hash(draft_text),
+            reason=body.get("reason") or "医生保存草稿",
+            case_version_id=case.current_version_id,
         )
     )
     draft.current_text = draft_text
